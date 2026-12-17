@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+
+    # MySQL runs as a GitHub Actions service container. This is cloud CI - it is
+    # precisely why the team does not need Docker on their own machines.
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: charity_connect
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/charity_connect
+      JWT_ACCESS_SECRET: ci-access-secret-ci-access-secret
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_SECRET: ci-refresh-secret-ci-refresh-secret
+      JWT_REFRESH_TTL: 30d
+      CORS_ORIGINS: http://localhost:3001
+      ADMIN_PHONE: '+251900000000'
+      ADMIN_PASSWORD: ci-admin-password
+      FILE_STORE_PATH: ./storage
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api/v1
+      EXPO_PUBLIC_API_BASE_URL: http://localhost:3000/api/v1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w packages/shared
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate -w apps/api
+
+      - name: Apply migrations (migrate deploy)
+        run: npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test -w apps/api
+
+      - name: End-to-end tests
+        run: npm run test:e2e -w apps/api
+
+      - name: Build API
+        run: npm run build -w apps/api
+
+      - name: Build admin panel
+        run: npm run build -w apps/admin
+
+      - name: Typecheck mobile app
+        run: npx tsc --noEmit -p apps/mobile
