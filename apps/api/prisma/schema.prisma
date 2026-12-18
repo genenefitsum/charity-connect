@@ -112,6 +112,12 @@ model User {
   decidedApplications VolunteerApplication[] @relation("applicationDecidedBy")
   confirmedHourLogs  VolunteerHourLog[]     @relation("hourLogConfirmedBy")
   comments           Comment[]
+  follows            Follow[]
+  notificationPreference NotificationPreference?
+  notifications      Notification[]
+  reportsFiled       ModerationReport[]     @relation("reportReporter")
+  reportsResolved    ModerationReport[]     @relation("reportResolver")
+  auditEntries       AuditLog[]
 
   @@map("users")
 }
@@ -132,6 +138,8 @@ model DonorProfile {
   donations         Donation[]
   recurringDonations RecurringDonation[]
   volunteerApplications VolunteerApplication[]
+  ownedCircles      DonationCircle[]
+  circleMemberships CircleMembership[]
 
   @@map("donor_profiles")
 }
@@ -390,10 +398,12 @@ model Donation {
   need         Need                 @relation(fields: [needId], references: [id], onDelete: Restrict)
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   confirmer    User?                @relation("donationConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+  circle       DonationCircle?      @relation(fields: [circleId], references: [id], onDelete: Restrict)
   monetary     MonetaryDetail?
   pledgeLines  PledgeLine[]
   transactions PaymentTransaction[]
   receipt      Receipt?
+  dedication   Dedication?
 
   @@index([organizationId, state, createdAt])
   @@index([donorId, createdAt])
@@ -695,4 +705,255 @@ model Comment {
   author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@map("comments")
+}
+
+// ============================================================================
+// Group 4: Engagement, notification and governance (section 4.4.2.4)
+// ============================================================================
+
+/// follows.subject_type. One table serves all three kinds of interest.
+enum FollowSubjectType {
+  ORGANIZATION
+  DONOR
+  CATEGORY
+}
+
+/// follows.alert_level.
+enum AlertLevel {
+  ALL
+  IMPORTANT
+  NONE
+}
+
+/// donation_circles.state.
+enum CircleState {
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+/// circle_memberships.circle_role.
+enum CircleRole {
+  ORGANISER
+  MEMBER
+}
+
+/// share_cards.subject_type.
+enum ShareSubjectType {
+  POST
+  DONATION
+  CERTIFICATE
+  CIRCLE
+}
+
+/// notification_preferences.digest_frequency.
+enum DigestFrequency {
+  OFF
+  DAILY
+  WEEKLY
+}
+
+/// notifications.kind.
+enum NotificationKind {
+  DONATION_CONFIRMED
+  NEED_PUBLISHED
+  HOURS_CONFIRMED
+  FOLLOW_UP_REMINDER
+  DEDICATION_ANNIVERSARY
+  DIGEST
+}
+
+/// notifications.channel.
+enum NotificationChannel {
+  PUSH
+  SMS
+  EMAIL
+  IN_APP
+}
+
+/// moderation_reports.target_type.
+enum ModerationTargetType {
+  ORGANIZATION
+  NEED
+  POST
+  COMMENT
+}
+
+/// moderation_reports.reason.
+enum ReportReason {
+  MISLEADING
+  OFFENSIVE
+  DUPLICATE
+  FRAUD_SUSPECTED
+  OTHER
+}
+
+/// moderation_reports.state.
+enum ReportState {
+  OPEN
+  UPHELD
+  DISMISSED
+}
+
+/// Table 4.31. A standing interest an account has declared, in an organization, another
+/// donor or a category. subject_id is polymorphic and carries no foreign key.
+model Follow {
+  id String @id @default(uuid()) @db.Char(36)
+
+  followerId  String            @map("follower_id") @db.Char(36)
+  subjectType FollowSubjectType @map("subject_type")
+  subjectId   String            @map("subject_id") @db.VarChar(36)
+  alertLevel  AlertLevel        @default(ALL) @map("alert_level")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(0)
+
+  follower User @relation(fields: [followerId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, subjectType, subjectId])
+  @@map("follows")
+}
+
+/// Table 4.32. A group of donors donating together towards one goal. raised_amount is a
+/// derived column (Table 4.41). The invitation code allows a circle to be joined privately.
+model DonationCircle {
+  id String @id @default(uuid()) @db.Char(36)
+
+  ownerId        String      @map("owner_id") @db.Char(36)
+  name           String      @db.VarChar(120)
+  purpose        String?     @db.VarChar(255)
+  goalAmount     Decimal?    @map("goal_amount") @db.Decimal(12, 2)
+  raisedAmount   Decimal     @default(0) @map("raised_amount") @db.Decimal(12, 2)
+  invitationCode String      @unique @map("invitation_code") @db.VarChar(12)
+  state          CircleState @default(OPEN)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.DateTime(0)
+
+  owner       DonorProfile       @relation(fields: [ownerId], references: [userId], onDelete: Restrict)
+  memberships CircleMembership[]
+  donations   Donation[]
+
+  @@map("donation_circles")
+}
+
+/// Table 4.33. Resolves the many-to-many relationship between donors and circles.
+model CircleMembership {
+  id String @id @default(uuid()) @db.Char(36)
+
+  circleId   String     @map("circle_id") @db.Char(36)
+  donorId    String     @map("donor_id") @db.Char(36)
+  circleRole CircleRole @default(MEMBER) @map("circle_role")
+  joinedAt   DateTime   @default(now()) @map("joined_at") @db.DateTime(0)
+
+  circle DonationCircle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  donor  DonorProfile   @relation(fields: [donorId], references: [userId], onDelete: Restrict)
+
+  @@map("circle_memberships")
+}
+
+/// Table 4.34. A donation made in the name of another person, and the notice sent to
+/// that person. One dedication only for each donation.
+model Dedication {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donationId   String    @unique @map("donation_id") @db.Char(36)
+  honoureeName String    @map("honouree_name") @db.VarChar(120)
+  relationship String?   @db.VarChar(80)
+  message      String?   @db.Text
+  occasionDate DateTime? @map("occasion_date") @db.Date
+  notifyEmail  String?   @map("notify_email") @db.VarChar(120)
+  notifiedAt   DateTime? @map("notified_at") @db.DateTime(0)
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@map("dedications")
+}
+
+/// Table 4.35. An image generated so a post, donation, certificate or circle can be
+/// carried onto another platform with a link back. subject_id carries no foreign key.
+model ShareCard {
+  id String @id @default(uuid()) @db.Char(36)
+
+  subjectType ShareSubjectType @map("subject_type")
+  subjectId   String           @map("subject_id") @db.VarChar(36)
+  imagePath   String           @map("image_path") @db.VarChar(255)
+  deepLink    String           @map("deep_link") @db.VarChar(255)
+  generatedAt DateTime         @default(now()) @map("generated_at") @db.DateTime(0)
+
+  @@map("share_cards")
+}
+
+/// Table 4.36. How an account wishes to be told of each kind of event. Exactly one row
+/// for each account, created with the account.
+model NotificationPreference {
+  userId String @id @map("user_id") @db.Char(36)
+
+  channelSettings Json            @map("channel_settings")
+  quietHoursFrom  DateTime?       @map("quiet_hours_from") @db.Time(0)
+  quietHoursTo    DateTime?       @map("quiet_hours_to") @db.Time(0)
+  digestFrequency DigestFrequency @default(OFF) @map("digest_frequency")
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+/// Table 4.37. One row for each message directed at an account, whatever channel carried
+/// it. Delivered and read are kept apart so an unread count needs no call to the channel.
+model Notification {
+  id String @id @default(uuid()) @db.Char(36)
+
+  recipientId String              @map("recipient_id") @db.Char(36)
+  kind        NotificationKind
+  payload     Json
+  channel     NotificationChannel
+  deliveredAt DateTime?           @map("delivered_at") @db.DateTime(0)
+  readAt      DateTime?           @map("read_at") @db.DateTime(0)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.DateTime(0)
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt])
+  @@map("notifications")
+}
+
+/// Table 4.38. A concern raised about an organization, need, post or comment, and its
+/// disposal by an administrator. target_id is polymorphic and carries no foreign key.
+model ModerationReport {
+  id String @id @default(uuid()) @db.Char(36)
+
+  reporterId String               @map("reporter_id") @db.Char(36)
+  targetType ModerationTargetType @map("target_type")
+  targetId   String               @map("target_id") @db.VarChar(36)
+  reason     ReportReason
+  detail     String?              @db.Text
+  state      ReportState          @default(OPEN)
+  resolvedBy String?              @map("resolved_by") @db.Char(36)
+  resolvedAt DateTime?            @map("resolved_at") @db.DateTime(0)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.DateTime(0)
+
+  reporter User  @relation("reportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolver User? @relation("reportResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
+
+  @@map("moderation_reports")
+}
+
+/// Table 4.39. An append-only record of every action that changes the standing of an
+/// organization, a donation or an account (invariant I-7). The one BIGINT key in the
+/// schema, because the order of its rows is meaningful. target_id is polymorphic.
+model AuditLog {
+  id BigInt @id @default(autoincrement())
+
+  actorId     String?  @map("actor_id") @db.Char(36)
+  action      String   @db.VarChar(80)
+  targetType  String   @map("target_type") @db.VarChar(40)
+  targetId    String   @map("target_id") @db.VarChar(36)
+  beforeValue Json?    @map("before_value")
+  afterValue  Json?    @map("after_value")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.DateTime(0)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@map("audit_log")
 }
