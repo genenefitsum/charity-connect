@@ -109,6 +109,9 @@ model User {
   staff              OrganizationStaff?
   reviewedDocuments  VerificationDocument[] @relation("documentReviewer")
   donationsConfirmed Donation[]             @relation("donationConfirmedBy")
+  decidedApplications VolunteerApplication[] @relation("applicationDecidedBy")
+  confirmedHourLogs  VolunteerHourLog[]     @relation("hourLogConfirmedBy")
+  comments           Comment[]
 
   @@map("users")
 }
@@ -128,6 +131,7 @@ model DonorProfile {
   user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   donations         Donation[]
   recurringDonations RecurringDonation[]
+  volunteerApplications VolunteerApplication[]
 
   @@map("donor_profiles")
 }
@@ -157,6 +161,8 @@ model Organization {
   needs              Need[]
   donations          Donation[]
   recurringDonations RecurringDonation[]
+  volunteerOpportunities VolunteerOpportunity[]
+  posts              Post[]
 
   @@index([verificationState, region])
   @@map("organizations")
@@ -309,7 +315,8 @@ model Category {
   iconKey   String @map("icon_key") @db.VarChar(40)
   sortOrder Int    @map("sort_order") @db.SmallInt
 
-  needs Need[]
+  needs                  Need[]
+  volunteerOpportunities VolunteerOpportunity[]
 
   @@map("categories")
 }
@@ -338,6 +345,7 @@ model Need {
   items              NeedItem[]
   donations          Donation[]
   recurringDonations RecurringDonation[]
+  posts              Post[]
 
   @@index([state, categoryId, publishedAt])
   @@index([organizationId, state])
@@ -485,4 +493,206 @@ model Receipt {
   donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
 
   @@map("receipts")
+}
+
+// ============================================================================
+// Group 3: Volunteering and published content (section 4.4.2.3)
+// ============================================================================
+
+/// volunteer_opportunities.state.
+enum OpportunityState {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+/// volunteer_applications.state.
+enum ApplicationState {
+  APPLIED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  COMPLETED
+}
+
+/// volunteer_hour_logs.state.
+enum HourLogState {
+  LOGGED
+  RETURNED
+  CONFIRMED
+}
+
+/// posts.post_type.
+enum PostType {
+  PROGRESS_UPDATE
+  IMPACT_REPORT
+}
+
+/// posts.visibility.
+enum Visibility {
+  PUBLIC
+  DONORS_ONLY
+}
+
+/// posts.state.
+enum PostState {
+  PUBLISHED
+  HIDDEN
+  REMOVED
+}
+
+/// post_media.media_type.
+enum MediaType {
+  IMAGE
+  DOCUMENT
+}
+
+/// comments.moderation_state.
+enum ModerationState {
+  VISIBLE
+  FLAGGED
+  HIDDEN
+}
+
+/// Table 4.24. A piece of work for which an organization seeks volunteers. places_filled
+/// is a derived column (Table 4.41), adjusted with each acceptance or withdrawal.
+model VolunteerOpportunity {
+  id String @id @default(uuid()) @db.Char(36)
+
+  organizationId  String           @map("organization_id") @db.Char(36)
+  categoryId      Int              @map("category_id") @db.SmallInt
+  title           String           @db.VarChar(200)
+  description     String           @db.Text
+  skillsRequested Json?            @map("skills_requested")
+  location        String           @db.VarChar(160)
+  placesAvailable Int              @map("places_available") @db.SmallInt
+  placesFilled    Int              @default(0) @map("places_filled") @db.SmallInt
+  startsOn        DateTime         @map("starts_on") @db.DateTime(0)
+  endsOn          DateTime?        @map("ends_on") @db.DateTime(0)
+  state           OpportunityState @default(OPEN)
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category     Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  applications VolunteerApplication[]
+
+  @@map("volunteer_opportunities")
+}
+
+/// Table 4.25. A donor offering time against one opportunity, and the organization
+/// decision upon it. The row survives the activity: hours and the certificate hang from it.
+model VolunteerApplication {
+  id String @id @default(uuid()) @db.Char(36)
+
+  opportunityId String           @map("opportunity_id") @db.Char(36)
+  volunteerId   String           @map("volunteer_id") @db.Char(36)
+  message       String?          @db.Text
+  state         ApplicationState @default(APPLIED)
+  decisionNote  String?          @map("decision_note") @db.VarChar(255)
+  decidedBy     String?          @map("decided_by") @db.Char(36)
+  decidedAt     DateTime?        @map("decided_at") @db.DateTime(0)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(0)
+
+  opportunity VolunteerOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  volunteer   DonorProfile         @relation(fields: [volunteerId], references: [userId], onDelete: Restrict)
+  decider     User?                @relation("applicationDecidedBy", fields: [decidedBy], references: [id], onDelete: Restrict)
+  hourLogs    VolunteerHourLog[]
+  certificate Certificate?
+
+  @@index([opportunityId, state])
+  @@index([volunteerId, state])
+  @@map("volunteer_applications")
+}
+
+/// Table 4.26. Hours claimed for one session of work, and the organization response.
+/// Held per session so a disputed session can be returned without discarding the rest.
+model VolunteerHourLog {
+  id String @id @default(uuid()) @db.Char(36)
+
+  applicationId String       @map("application_id") @db.Char(36)
+  sessionDate   DateTime     @map("session_date") @db.Date
+  hours         Decimal      @db.Decimal(5, 2)
+  activityNote  String?      @map("activity_note") @db.Text
+  state         HourLogState @default(LOGGED)
+  returnNote    String?      @map("return_note") @db.VarChar(255)
+  confirmedBy   String?      @map("confirmed_by") @db.Char(36)
+  confirmedAt   DateTime?    @map("confirmed_at") @db.DateTime(0)
+
+  application VolunteerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  confirmer   User?                @relation("hourLogConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+
+  @@map("volunteer_hour_logs")
+}
+
+/// Table 4.27. The document issued once an organization has confirmed a volunteer
+/// engagement. The verification code lets a third party check it without an account.
+model Certificate {
+  id String @id @default(uuid()) @db.Char(36)
+
+  applicationId    String   @unique @map("application_id") @db.Char(36)
+  serialNumber     String   @unique @map("serial_number") @db.VarChar(40)
+  totalHours       Decimal  @map("total_hours") @db.Decimal(8, 2)
+  verificationCode String   @unique @map("verification_code") @db.VarChar(24)
+  issuedAt         DateTime @map("issued_at") @db.DateTime(0)
+  documentPath     String   @map("document_path") @db.VarChar(255)
+
+  application VolunteerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("certificates")
+}
+
+/// Table 4.28. An update published by an organization. Where it reports on a specific
+/// need it carries that need and the amount applied, binding the report to the appeal.
+model Post {
+  id String @id @default(uuid()) @db.Char(36)
+
+  organizationId       String     @map("organization_id") @db.Char(36)
+  needId               String?    @map("need_id") @db.Char(36)
+  postType             PostType   @map("post_type")
+  body                 String     @db.Text
+  amountApplied        Decimal?   @map("amount_applied") @db.Decimal(12, 2)
+  beneficiariesReached Int?       @map("beneficiaries_reached")
+  visibility           Visibility
+  state                PostState  @default(PUBLISHED)
+  publishedAt          DateTime   @default(now()) @map("published_at") @db.DateTime(0)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  need         Need?        @relation(fields: [needId], references: [id], onDelete: Restrict)
+  media        PostMedia[]
+  comments     Comment[]
+
+  @@index([organizationId, publishedAt])
+  @@index([needId])
+  @@map("posts")
+}
+
+/// Table 4.29. Images and documents attached to a post, held in order.
+model PostMedia {
+  id String @id @default(uuid()) @db.Char(36)
+
+  postId    String    @map("post_id") @db.Char(36)
+  filePath  String    @map("file_path") @db.VarChar(255)
+  mediaType MediaType @map("media_type")
+  caption   String?   @db.VarChar(255)
+  sortOrder Int       @map("sort_order") @db.SmallInt
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("post_media")
+}
+
+/// Table 4.30. A remark left by a signed-in account beneath a post, carrying its own
+/// moderation state so a single remark can be hidden without touching the post.
+model Comment {
+  id String @id @default(uuid()) @db.Char(36)
+
+  postId          String          @map("post_id") @db.Char(36)
+  authorId        String          @map("author_id") @db.Char(36)
+  body            String          @db.Text
+  moderationState ModerationState @default(VISIBLE) @map("moderation_state")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.DateTime(0)
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@map("comments")
 }
