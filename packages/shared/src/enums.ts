@@ -1,154 +1,279 @@
 /**
- * The controlled vocabulary of the whole system, taken from the design chapter (Chapter 4).
+ * The controlled vocabulary of the whole system, transcribed from the design chapter
+ * (Chapter 4, data dictionary Tables 4.8 to 4.39).
  *
- * Only `UserRole` and `AccountStatus` are populated now — they are needed by the
- * authentication spine. Every other enum carries a short placeholder set and a
- * `// TODO: populate from Chapter 4` marker; the real members arrive with their module.
+ * These are plain string enums so the same value crosses the wire, the database and the
+ * clients unchanged: the member identifier equals its stored value equals the Prisma enum
+ * member name. Do not import Prisma here: the database shape must never leak to clients.
+ * The Prisma schema mirrors these names; a change here is a change there, and a migration.
  *
- * These are plain string enums so the same values cross the wire, the database and the
- * clients unchanged. Do not import Prisma here: the database shape must never leak to clients.
+ * The specification writes the tokens in lower case in prose ("pending, verified, suspended
+ * or rejected"); they are stored upper case so one constant serves every layer without a
+ * translation step. The set of concepts is the specification's; only the casing differs.
  */
 
-/** Top-level kind of account. */
+// --- Accounts and organizations ---------------------------------------------
+
+/** Top-level kind of account. users.role. */
 export enum UserRole {
   DONOR = 'DONOR',
   ORG_STAFF = 'ORG_STAFF',
   ADMINISTRATOR = 'ADMINISTRATOR',
 }
 
-/** Lifecycle state of an account. */
+/** Lifecycle state of an account. users.status. */
 export enum AccountStatus {
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
   CLOSED = 'CLOSED',
 }
 
-// TODO: populate from Chapter 4
+/** Authority an account holds within its organization. organization_staff.staff_role. */
 export enum StaffRole {
-  PLACEHOLDER = 'PLACEHOLDER',
+  OWNER = 'OWNER',
+  OFFICER = 'OFFICER',
 }
 
-// TODO: populate from Chapter 4
+/** Kind of legal document lodged in support of verification. verification_documents.document_type. */
 export enum DocumentType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  LICENCE = 'LICENCE',
+  TIN_CERTIFICATE = 'TIN_CERTIFICATE',
+  BYLAW = 'BYLAW',
+  RENEWAL = 'RENEWAL',
 }
 
-// TODO: populate from Chapter 4
+/** Outcome of an administrator's review of a document. verification_documents.review_state. */
+export enum DocumentReviewState {
+  AWAITING_REVIEW = 'AWAITING_REVIEW',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
+}
+
+/** Standing of an organization. organizations.verification_state. */
 export enum VerificationState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  SUSPENDED = 'SUSPENDED',
+  REJECTED = 'REJECTED',
 }
 
-// TODO: populate from Chapter 4
+/** How money reaches an organization. settlement_profiles.mode / monetary_details.settlement_mode. */
 export enum SettlementMode {
-  PLACEHOLDER = 'PLACEHOLDER',
+  DIRECT = 'DIRECT',
+  RECORDED = 'RECORDED',
+  NON_MONETARY = 'NON_MONETARY',
 }
 
-// TODO: populate from Chapter 4
+/** Kind of declared payment channel. settlement_channels.channel_type / monetary_details.channel_type. */
 export enum ChannelType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  BANK = 'BANK',
+  MOBILE_WALLET = 'MOBILE_WALLET',
+  IN_PERSON = 'IN_PERSON',
 }
 
-// TODO: populate from Chapter 4
+// --- Needs and donations ----------------------------------------------------
+
+/** What a need asks for. needs.need_type. */
 export enum NeedType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  MONEY = 'MONEY',
+  GOODS = 'GOODS',
+  BOTH = 'BOTH',
 }
 
-// TODO: populate from Chapter 4
+/** Lifecycle state of a need (Figure 4.4). needs.state. */
 export enum NeedState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  OPEN = 'OPEN',
+  FULFILLED = 'FULFILLED',
+  EXPIRED = 'EXPIRED',
+  CLOSED = 'CLOSED',
+  ARCHIVED = 'ARCHIVED',
 }
 
-// TODO: populate from Chapter 4
+/** What a donation consists of. donations.donation_type. */
 export enum DonationType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  MONEY = 'MONEY',
+  GOODS = 'GOODS',
 }
 
-// TODO: populate from Chapter 4
+/** Lifecycle state of a donation (Figure 4.3). donations.state. */
 export enum DonationState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  INITIATED = 'INITIATED',
+  PENDING_CONFIRMATION = 'PENDING_CONFIRMATION',
+  CONFIRMED = 'CONFIRMED',
+  UNCONFIRMED = 'UNCONFIRMED',
+  DISPUTED = 'DISPUTED',
+  CANCELLED = 'CANCELLED',
+  FAILED = 'FAILED',
 }
 
-// TODO: populate from Chapter 4
+/** How goods change hands. pledge_lines.handover_method. */
 export enum HandoverMethod {
-  PLACEHOLDER = 'PLACEHOLDER',
+  DROP_OFF = 'DROP_OFF',
+  COLLECTION = 'COLLECTION',
 }
 
-// TODO: populate from Chapter 4
+/** State of a provider settlement attempt. payment_transactions.state. */
 export enum TransactionState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  PENDING = 'PENDING',
+  SUCCEEDED = 'SUCCEEDED',
+  FAILED = 'FAILED',
+  REVERSED = 'REVERSED',
 }
 
-// TODO: populate from Chapter 4
+/** Cadence of a standing instruction. recurring_donations.interval_unit. */
 export enum IntervalUnit {
-  PLACEHOLDER = 'PLACEHOLDER',
+  WEEKLY = 'WEEKLY',
+  MONTHLY = 'MONTHLY',
+  QUARTERLY = 'QUARTERLY',
+  ANNUAL = 'ANNUAL',
 }
 
-// TODO: populate from Chapter 4
+/** State of a standing instruction. recurring_donations.state. */
+export enum RecurringDonationState {
+  ACTIVE = 'ACTIVE',
+  PAUSED = 'PAUSED',
+  CANCELLED = 'CANCELLED',
+}
+
+// --- Volunteering and published content -------------------------------------
+
+/** State of a volunteer opportunity. volunteer_opportunities.state. */
 export enum OpportunityState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  OPEN = 'OPEN',
+  CLOSED = 'CLOSED',
+  CANCELLED = 'CANCELLED',
 }
 
-// TODO: populate from Chapter 4
+/** State of a volunteer application. volunteer_applications.state. */
 export enum ApplicationState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  APPLIED = 'APPLIED',
+  ACCEPTED = 'ACCEPTED',
+  DECLINED = 'DECLINED',
+  WITHDRAWN = 'WITHDRAWN',
+  COMPLETED = 'COMPLETED',
 }
 
-// TODO: populate from Chapter 4
+/** State of a logged session of volunteer hours. volunteer_hour_logs.state. */
 export enum HourLogState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  LOGGED = 'LOGGED',
+  RETURNED = 'RETURNED',
+  CONFIRMED = 'CONFIRMED',
 }
 
-// TODO: populate from Chapter 4
+/** Kind of organization post. posts.post_type. */
 export enum PostType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  PROGRESS_UPDATE = 'PROGRESS_UPDATE',
+  IMPACT_REPORT = 'IMPACT_REPORT',
 }
 
-// TODO: populate from Chapter 4
+/** Who may see a post. posts.visibility. */
 export enum Visibility {
-  PLACEHOLDER = 'PLACEHOLDER',
+  PUBLIC = 'PUBLIC',
+  DONORS_ONLY = 'DONORS_ONLY',
 }
 
-// TODO: populate from Chapter 4
+/** Lifecycle state of a post. posts.state. */
+export enum PostState {
+  PUBLISHED = 'PUBLISHED',
+  HIDDEN = 'HIDDEN',
+  REMOVED = 'REMOVED',
+}
+
+/** Kind of post attachment. post_media.media_type. */
 export enum MediaType {
-  PLACEHOLDER = 'PLACEHOLDER',
+  IMAGE = 'IMAGE',
+  DOCUMENT = 'DOCUMENT',
 }
 
-// TODO: populate from Chapter 4
+/** Moderation standing of a single comment. comments.moderation_state. */
 export enum ModerationState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  VISIBLE = 'VISIBLE',
+  FLAGGED = 'FLAGGED',
+  HIDDEN = 'HIDDEN',
 }
 
-// TODO: populate from Chapter 4
+// --- Engagement, notification and governance --------------------------------
+
+/** Kind of subject a follow points at. follows.subject_type. */
+export enum FollowSubjectType {
+  ORGANIZATION = 'ORGANIZATION',
+  DONOR = 'DONOR',
+  CATEGORY = 'CATEGORY',
+}
+
+/** How loudly a follower wishes to be told. follows.alert_level. */
 export enum AlertLevel {
-  PLACEHOLDER = 'PLACEHOLDER',
+  ALL = 'ALL',
+  IMPORTANT = 'IMPORTANT',
+  NONE = 'NONE',
 }
 
-// TODO: populate from Chapter 4
-export enum SubjectType {
-  PLACEHOLDER = 'PLACEHOLDER',
+/** State of a donation circle. donation_circles.state. */
+export enum CircleState {
+  OPEN = 'OPEN',
+  CLOSED = 'CLOSED',
+  ARCHIVED = 'ARCHIVED',
 }
 
-// TODO: populate from Chapter 4
+/** Authority a member holds within a circle. circle_memberships.circle_role. */
 export enum CircleRole {
-  PLACEHOLDER = 'PLACEHOLDER',
+  ORGANISER = 'ORGANISER',
+  MEMBER = 'MEMBER',
 }
 
-// TODO: populate from Chapter 4
+/** Kind of subject a share card depicts. share_cards.subject_type. */
+export enum ShareSubjectType {
+  POST = 'POST',
+  DONATION = 'DONATION',
+  CERTIFICATE = 'CERTIFICATE',
+  CIRCLE = 'CIRCLE',
+}
+
+/** How often an account receives a digest. notification_preferences.digest_frequency. */
+export enum DigestFrequency {
+  OFF = 'OFF',
+  DAILY = 'DAILY',
+  WEEKLY = 'WEEKLY',
+}
+
+/** Kind of notification. notifications.kind. */
 export enum NotificationKind {
-  PLACEHOLDER = 'PLACEHOLDER',
+  DONATION_CONFIRMED = 'DONATION_CONFIRMED',
+  NEED_PUBLISHED = 'NEED_PUBLISHED',
+  HOURS_CONFIRMED = 'HOURS_CONFIRMED',
+  FOLLOW_UP_REMINDER = 'FOLLOW_UP_REMINDER',
+  DEDICATION_ANNIVERSARY = 'DEDICATION_ANNIVERSARY',
+  DIGEST = 'DIGEST',
 }
 
-// TODO: populate from Chapter 4
+/** Channel a notification was carried on. notifications.channel. */
 export enum NotificationChannel {
-  PLACEHOLDER = 'PLACEHOLDER',
+  PUSH = 'PUSH',
+  SMS = 'SMS',
+  EMAIL = 'EMAIL',
+  IN_APP = 'IN_APP',
 }
 
-// TODO: populate from Chapter 4
+/** Kind of object a moderation report targets. moderation_reports.target_type. */
+export enum ModerationTargetType {
+  ORGANIZATION = 'ORGANIZATION',
+  NEED = 'NEED',
+  POST = 'POST',
+  COMMENT = 'COMMENT',
+}
+
+/** Reason a concern was raised. moderation_reports.reason. */
 export enum ReportReason {
-  PLACEHOLDER = 'PLACEHOLDER',
+  MISLEADING = 'MISLEADING',
+  OFFENSIVE = 'OFFENSIVE',
+  DUPLICATE = 'DUPLICATE',
+  FRAUD_SUSPECTED = 'FRAUD_SUSPECTED',
+  OTHER = 'OTHER',
 }
 
-// TODO: populate from Chapter 4
+/** Disposal of a concern. moderation_reports.state. */
 export enum ReportState {
-  PLACEHOLDER = 'PLACEHOLDER',
+  OPEN = 'OPEN',
+  UPHELD = 'UPHELD',
+  DISMISSED = 'DISMISSED',
 }
