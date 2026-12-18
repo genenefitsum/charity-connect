@@ -105,9 +105,10 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(0)
 
-  donorProfile      DonorProfile?
-  staff             OrganizationStaff?
-  reviewedDocuments VerificationDocument[] @relation("documentReviewer")
+  donorProfile       DonorProfile?
+  staff              OrganizationStaff?
+  reviewedDocuments  VerificationDocument[] @relation("documentReviewer")
+  donationsConfirmed Donation[]             @relation("donationConfirmedBy")
 
   @@map("users")
 }
@@ -124,7 +125,9 @@ model DonorProfile {
   totalConfirmedHours  Decimal  @default(0) @map("total_confirmed_hours") @db.Decimal(8, 2)
   createdAt            DateTime @default(now()) @map("created_at") @db.DateTime(0)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  donations         Donation[]
+  recurringDonations RecurringDonation[]
 
   @@map("donor_profiles")
 }
@@ -148,9 +151,12 @@ model Organization {
   suspensionReason   String?           @map("suspension_reason") @db.VarChar(255)
   createdAt          DateTime          @default(now()) @map("created_at") @db.DateTime(0)
 
-  staff             OrganizationStaff[]
-  documents         VerificationDocument[]
-  settlementProfile SettlementProfile?
+  staff              OrganizationStaff[]
+  documents          VerificationDocument[]
+  settlementProfile  SettlementProfile?
+  needs              Need[]
+  donations          Donation[]
+  recurringDonations RecurringDonation[]
 
   @@index([verificationState, region])
   @@map("organizations")
@@ -226,4 +232,257 @@ model SettlementChannel {
   settlementProfile SettlementProfile @relation(fields: [settlementProfileId], references: [id], onDelete: Cascade)
 
   @@map("settlement_channels")
+}
+
+// ============================================================================
+// Group 2: Needs and donations (section 4.4.2.2)
+// ============================================================================
+
+/// needs.need_type.
+enum NeedType {
+  MONEY
+  GOODS
+  BOTH
+}
+
+/// needs.state (Figure 4.4).
+enum NeedState {
+  OPEN
+  FULFILLED
+  EXPIRED
+  CLOSED
+  ARCHIVED
+}
+
+/// donations.donation_type.
+enum DonationType {
+  MONEY
+  GOODS
+}
+
+/// donations.state (Figure 4.3).
+enum DonationState {
+  INITIATED
+  PENDING_CONFIRMATION
+  CONFIRMED
+  UNCONFIRMED
+  DISPUTED
+  CANCELLED
+  FAILED
+}
+
+/// pledge_lines.handover_method.
+enum HandoverMethod {
+  DROP_OFF
+  COLLECTION
+}
+
+/// payment_transactions.state.
+enum TransactionState {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REVERSED
+}
+
+/// recurring_donations.interval_unit.
+enum IntervalUnit {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+/// recurring_donations.state.
+enum RecurringDonationState {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+/// Table 4.15. The fixed classification used for needs, opportunities and donor
+/// preferences. The surrogate SMALLINT key is the one integer identifier in the schema.
+model Category {
+  id        Int    @id @default(autoincrement()) @db.SmallInt
+  nameEn    String @map("name_en") @db.VarChar(80)
+  nameAm    String @map("name_am") @db.VarChar(80)
+  iconKey   String @map("icon_key") @db.VarChar(40)
+  sortOrder Int    @map("sort_order") @db.SmallInt
+
+  needs Need[]
+
+  @@map("categories")
+}
+
+/// Table 4.16. A specific, bounded appeal published by a verified organization. Every
+/// donation attaches to a need. confirmed_amount is a derived column (Table 4.41),
+/// maintained in the same transaction as each confirmation.
+model Need {
+  id String @id @default(uuid()) @db.Char(36)
+
+  organizationId  String    @map("organization_id") @db.Char(36)
+  categoryId      Int       @map("category_id") @db.SmallInt
+  title           String    @db.VarChar(200)
+  description     String    @db.Text
+  needType        NeedType  @map("need_type")
+  targetAmount    Decimal?  @map("target_amount") @db.Decimal(12, 2)
+  confirmedAmount Decimal   @default(0) @map("confirmed_amount") @db.Decimal(12, 2)
+  currency        String    @default("ETB") @db.Char(3)
+  deadline        DateTime? @db.Date
+  state           NeedState @default(OPEN)
+  closedReason    String?   @map("closed_reason") @db.VarChar(255)
+  publishedAt     DateTime  @default(now()) @map("published_at") @db.DateTime(0)
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category           Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  items              NeedItem[]
+  donations          Donation[]
+  recurringDonations RecurringDonation[]
+
+  @@index([state, categoryId, publishedAt])
+  @@index([organizationId, state])
+  @@map("needs")
+}
+
+/// Table 4.17. The individual goods a need asks for, each with its own unit and
+/// quantity. quantity_confirmed is the quantity the organization confirmed as received.
+model NeedItem {
+  id String @id @default(uuid()) @db.Char(36)
+
+  needId            String @map("need_id") @db.Char(36)
+  itemName          String @map("item_name") @db.VarChar(120)
+  unit              String @db.VarChar(40)
+  quantityRequested Int    @map("quantity_requested")
+  quantityConfirmed Int    @default(0) @map("quantity_confirmed")
+
+  need        Need         @relation(fields: [needId], references: [id], onDelete: Cascade)
+  pledgeLines PledgeLine[]
+
+  @@map("need_items")
+}
+
+/// Table 4.18. The record common to every donation, of money or of goods. organization_id
+/// is a derived column (Table 4.41), written once from the need so ledgers read without a
+/// join. circle_id carries no foreign key until group 4 introduces donation_circles.
+model Donation {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donorId        String        @map("donor_id") @db.Char(36)
+  needId         String        @map("need_id") @db.Char(36)
+  organizationId String        @map("organization_id") @db.Char(36)
+  circleId       String?       @map("circle_id") @db.Char(36)
+  donationType   DonationType  @map("donation_type")
+  state          DonationState @default(INITIATED)
+  isAnonymous    Boolean       @default(false) @map("is_anonymous") @db.TinyInt
+  confirmedBy    String?       @map("confirmed_by") @db.Char(36)
+  confirmedAt    DateTime?     @map("confirmed_at") @db.DateTime(0)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(0)
+
+  donor        DonorProfile         @relation(fields: [donorId], references: [userId], onDelete: Restrict)
+  need         Need                 @relation(fields: [needId], references: [id], onDelete: Restrict)
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  confirmer    User?                @relation("donationConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+  monetary     MonetaryDetail?
+  pledgeLines  PledgeLine[]
+  transactions PaymentTransaction[]
+  receipt      Receipt?
+
+  @@index([organizationId, state, createdAt])
+  @@index([donorId, createdAt])
+  @@index([needId, state])
+  @@map("donations")
+}
+
+/// Table 4.19. The attributes of a monetary donation alone. settlement_mode is copied
+/// from the settlement profile in force when the donation began.
+model MonetaryDetail {
+  donationId String @id @map("donation_id") @db.Char(36)
+
+  amount         Decimal        @db.Decimal(12, 2)
+  currency       String         @db.Char(3)
+  settlementMode SettlementMode @map("settlement_mode")
+  channelType    ChannelType?   @map("channel_type")
+  donorReference String?        @map("donor_reference") @db.VarChar(80)
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@map("monetary_details")
+}
+
+/// Table 4.20. The items promised in a donation of goods, with the quantity the
+/// organization went on to confirm as received (invariant I-9: progress moves by received).
+model PledgeLine {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donationId       String         @map("donation_id") @db.Char(36)
+  needItemId       String?        @map("need_item_id") @db.Char(36)
+  itemName         String         @map("item_name") @db.VarChar(120)
+  unit             String         @db.VarChar(40)
+  quantityPledged  Int            @map("quantity_pledged")
+  quantityReceived Int            @default(0) @map("quantity_received")
+  handoverMethod   HandoverMethod @map("handover_method")
+  scheduledOn      DateTime?      @map("scheduled_on") @db.Date
+
+  donation Donation  @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  needItem NeedItem? @relation(fields: [needItemId], references: [id], onDelete: Restrict)
+
+  @@map("pledge_lines")
+}
+
+/// Table 4.21. The record of an attempt to settle a monetary donation through the
+/// provider. provider_reference is unique, which makes a repeated callback harmless (I-10).
+model PaymentTransaction {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donationId        String           @map("donation_id") @db.Char(36)
+  provider          String           @db.VarChar(60)
+  providerReference String           @unique @map("provider_reference") @db.VarChar(120)
+  grossAmount       Decimal          @map("gross_amount") @db.Decimal(12, 2)
+  providerFee       Decimal          @map("provider_fee") @db.Decimal(12, 2)
+  netAmount         Decimal          @map("net_amount") @db.Decimal(12, 2)
+  state             TransactionState
+  callbackSignature String?          @map("callback_signature") @db.VarChar(255)
+  callbackPayload   Json?            @map("callback_payload")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.DateTime(0)
+  settledAt         DateTime?        @map("settled_at") @db.DateTime(0)
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@map("payment_transactions")
+}
+
+/// Table 4.22. A standing instruction to repeat a monetary donation at a stated interval.
+/// Each run produces an ordinary row in donations.
+model RecurringDonation {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donorId        String                 @map("donor_id") @db.Char(36)
+  organizationId String                 @map("organization_id") @db.Char(36)
+  needId         String?                @map("need_id") @db.Char(36)
+  amount         Decimal                @db.Decimal(12, 2)
+  intervalUnit   IntervalUnit           @map("interval_unit")
+  nextRunOn      DateTime               @map("next_run_on") @db.Date
+  state          RecurringDonationState @default(ACTIVE)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.DateTime(0)
+
+  donor        DonorProfile @relation(fields: [donorId], references: [userId], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  need         Need?        @relation(fields: [needId], references: [id], onDelete: Restrict)
+
+  @@map("recurring_donations")
+}
+
+/// Table 4.23. The document issued to the donor once a monetary donation is confirmed.
+/// One receipt only for each donation; the serial number is unique.
+model Receipt {
+  id String @id @default(uuid()) @db.Char(36)
+
+  donationId   String   @unique @map("donation_id") @db.Char(36)
+  serialNumber String   @unique @map("serial_number") @db.VarChar(40)
+  issuedAt     DateTime @map("issued_at") @db.DateTime(0)
+  documentPath String   @map("document_path") @db.VarChar(255)
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@map("receipts")
 }
