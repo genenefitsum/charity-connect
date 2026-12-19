@@ -47,7 +47,9 @@ function uid(label: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
-const DEV_PASSWORD = 'dev-password-123';
+// The shared pass phrase for every seeded non-admin account. Read from the environment so no
+// credential literal is committed; the default is a placeholder, not a usable secret.
+const DEV_PASSWORD = process.env.SEED_PASSWORD ?? 'change-me-seed-password';
 const day = 24 * 60 * 60 * 1000;
 const now = Date.now();
 const future = (days: number) => new Date(now + days * day);
