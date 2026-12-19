@@ -30,6 +30,18 @@ export const envValidationSchema = Joi.object({
   ADMIN_PASSWORD: Joi.string().min(8).required(),
 
   FILE_STORE_PATH: Joi.string().required(),
+
+  // --- Authentication mechanics (FM-01). Defaults keep them optional in .env. ---
+  // One-time code (FR-005, FR-008).
+  OTP_TTL_MINUTES: Joi.number().integer().min(1).default(10),
+  OTP_LENGTH: Joi.number().integer().min(4).max(10).default(6),
+  OTP_MAX_ATTEMPTS: Joi.number().integer().min(1).default(5),
+  // Sign-in lockout (FR-011).
+  LOGIN_MAX_ATTEMPTS: Joi.number().integer().min(1).default(5),
+  LOGIN_LOCK_MINUTES: Joi.number().integer().min(1).default(15),
+  // Delivery driver for the one-time code. `console` prints it to the server log in
+  // development; a real gateway is wired in a later phase.
+  SMS_PROVIDER: Joi.string().valid('console', 'afromessage', 'twilio').default('console'),
 });
 
 /** Options paired with the schema above. */
