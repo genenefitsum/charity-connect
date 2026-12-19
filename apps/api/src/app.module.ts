@@ -5,6 +5,7 @@ import { envValidationOptions, envValidationSchema } from './config/env.validati
 import { PrismaModule } from './prisma/prisma.module';
 import { AuditModule } from './audit/audit.module';
 import { CommonModule } from './common/common.module';
+import { SecurityModule } from './common/auth/security.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
@@ -47,6 +48,7 @@ import { SettlementModule } from './modules/settlement/settlement.module';
     PrismaModule,
     AuditModule,
     CommonModule,
+    SecurityModule,
     HealthModule,
 
     // Functional modules (FM-01 to FM-22), in module order.
