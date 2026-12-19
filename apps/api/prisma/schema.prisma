@@ -118,6 +118,8 @@ model User {
   reportsFiled       ModerationReport[]     @relation("reportReporter")
   reportsResolved    ModerationReport[]     @relation("reportResolver")
   auditEntries       AuditLog[]
+  otpCodes           OtpCode[]
+  refreshTokens      RefreshToken[]
 
   @@map("users")
 }
@@ -956,4 +958,75 @@ model AuditLog {
   @@index([targetType, targetId, occurredAt])
   @@index([actorId, occurredAt])
   @@map("audit_log")
+}
+
+// ============================================================================
+// Auth support tables (ADR 0002). Owned by FM-01; realise the authentication
+// mechanics of Chapter 4 §4.2.1.1 that the data dictionary does not tabulate.
+// Their enums are server-internal and are not mirrored in @charity-connect/shared.
+// ============================================================================
+
+/// otp_codes.purpose.
+enum OtpPurpose {
+  PHONE_VERIFICATION
+  PASSWORD_RESET
+}
+
+/// login_attempts.identifier_type. The two axes FR-011 throttles independently.
+enum LoginIdentifierType {
+  PHONE_NUMBER
+  IP_ADDRESS
+}
+
+/// A pending single-use code (FR-005, FR-008). Stored only as a hash; the code itself is
+/// never written. Consumed once, expires on its window, and counts its own failed attempts.
+model OtpCode {
+  id String @id @default(uuid()) @db.Char(36)
+
+  userId     String     @map("user_id") @db.Char(36)
+  purpose    OtpPurpose
+  codeHash   String     @map("code_hash") @db.VarChar(255)
+  expiresAt  DateTime   @map("expires_at") @db.DateTime(0)
+  consumedAt DateTime?  @map("consumed_at") @db.DateTime(0)
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("otp_codes")
+}
+
+/// An issued refresh token (FR-007), bound to a device. Stored only as a hash. Revoked by
+/// setting revoked_at on sign-out, on pass-phrase change and on suspension.
+model RefreshToken {
+  id String @id @default(uuid()) @db.Char(36)
+
+  userId      String    @map("user_id") @db.Char(36)
+  tokenHash   String    @unique @map("token_hash") @db.VarChar(255)
+  deviceLabel String?   @map("device_label") @db.VarChar(120)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(0)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(0)
+  lastUsedAt  DateTime? @map("last_used_at") @db.DateTime(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+/// A failed-sign-in counter and lock, keyed by telephone number or network address (FR-011).
+/// Held durably so the lock survives the process restarts of shared hosting.
+model LoginAttempt {
+  id String @id @default(uuid()) @db.Char(36)
+
+  identifierType LoginIdentifierType @map("identifier_type")
+  identifier     String              @db.VarChar(190)
+  failedCount    Int                 @default(0) @map("failed_count")
+  lockedUntil    DateTime?           @map("locked_until") @db.DateTime(0)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@unique([identifierType, identifier])
+  @@map("login_attempts")
 }
