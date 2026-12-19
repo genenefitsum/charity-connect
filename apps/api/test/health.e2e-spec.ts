@@ -27,11 +27,11 @@ describe('Health (e2e)', () => {
     await app.close();
   });
 
-  it('GET /api/v1/health returns 200 with a liveness payload', async () => {
+  it('GET /api/v1/health returns 200 with a liveness payload in the data envelope', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
 
-    expect(response.body.status).toBe('ok');
-    expect(response.body.version).toBe('v1');
-    expect(typeof response.body.timestamp).toBe('string');
+    expect(response.body.data.status).toBe('ok');
+    expect(response.body.data.version).toBe('v1');
+    expect(typeof response.body.data.timestamp).toBe('string');
   });
 });
