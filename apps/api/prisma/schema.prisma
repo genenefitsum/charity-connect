@@ -755,7 +755,8 @@ enum DigestFrequency {
   WEEKLY
 }
 
-/// notifications.kind.
+/// notifications.kind. ORGANIZATION_DECISION extends Table 4.37 for verification outcome
+/// notices (FR-024), which the dictionary did not enumerate (ADR 0003).
 enum NotificationKind {
   DONATION_CONFIRMED
   NEED_PUBLISHED
@@ -763,6 +764,7 @@ enum NotificationKind {
   FOLLOW_UP_REMINDER
   DEDICATION_ANNIVERSARY
   DIGEST
+  ORGANIZATION_DECISION
 }
 
 /// notifications.channel.
