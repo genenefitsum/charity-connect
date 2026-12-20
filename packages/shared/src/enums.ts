@@ -251,6 +251,7 @@ export enum NotificationKind {
   DEDICATION_ANNIVERSARY = 'DEDICATION_ANNIVERSARY',
   DIGEST = 'DIGEST',
   ORGANIZATION_DECISION = 'ORGANIZATION_DECISION',
+  IMPACT_PUBLISHED = 'IMPACT_PUBLISHED',
 }
 
 /** Channel a notification was carried on. notifications.channel. */
