@@ -236,7 +236,13 @@ export enum DigestFrequency {
   WEEKLY = 'WEEKLY',
 }
 
-/** Kind of notification. notifications.kind. */
+/**
+ * Kind of notification. notifications.kind.
+ *
+ * ORGANIZATION_DECISION is not in Table 4.37: the dictionary enumerates donor- and
+ * volunteer-facing kinds only, but FR-024 requires an in-app notice of a verification outcome,
+ * which needs a kind. Added here and in the schema (ADR 0003), recorded as a divergence.
+ */
 export enum NotificationKind {
   DONATION_CONFIRMED = 'DONATION_CONFIRMED',
   NEED_PUBLISHED = 'NEED_PUBLISHED',
@@ -244,6 +250,7 @@ export enum NotificationKind {
   FOLLOW_UP_REMINDER = 'FOLLOW_UP_REMINDER',
   DEDICATION_ANNIVERSARY = 'DEDICATION_ANNIVERSARY',
   DIGEST = 'DIGEST',
+  ORGANIZATION_DECISION = 'ORGANIZATION_DECISION',
 }
 
 /** Channel a notification was carried on. notifications.channel. */

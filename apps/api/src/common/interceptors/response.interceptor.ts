@@ -1,4 +1,10 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+  StreamableFile,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -18,6 +24,8 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, ResponseEnvelo
   intercept(_context: ExecutionContext, next: CallHandler<T>): Observable<ResponseEnvelope<T> | T> {
     return next.handle().pipe(
       map((payload) => {
+        // A streamed file (e.g. a document download) is sent as-is, not wrapped.
+        if (payload instanceof StreamableFile) return payload;
         if (payload !== null && typeof payload === 'object' && 'data' in payload) {
           return payload;
         }
