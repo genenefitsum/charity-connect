@@ -164,4 +164,12 @@ export class OrganizationsRepository {
   ): Promise<Organization> {
     return this.prisma.organization.update({ where: { id: organizationId }, data });
   }
+
+  /** FM-03 (FR-030): amend the columned profile fields. */
+  updateProfileFields(
+    organizationId: string,
+    data: { tradeName?: string | null; about?: string; logoPath?: string },
+  ): Promise<Organization> {
+    return this.prisma.organization.update({ where: { id: organizationId }, data });
+  }
 }
