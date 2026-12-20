@@ -77,7 +77,7 @@ export class DiscoveryService {
     };
   }
 
-  private filterSummary(query: DiscoveryQueryDto): Record<string, unknown> {
+  private filterSummary(query: DiscoveryQueryDto): Record<string, string | number | null> {
     return {
       categoryId: query.categoryId ?? null,
       region: query.region ?? null,
