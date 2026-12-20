@@ -51,6 +51,27 @@ export class OrganizationsRepository {
     return this.prisma.organizationStaff.findUnique({ where: { userId } });
   }
 
+  /** The owner account of an organization, for addressing outcome notices (FR-024). */
+  findOwnerUser(
+    organizationId: string,
+  ): Promise<{ userId: string; email: string | null; displayName: string; locale: string } | null> {
+    return this.prisma.organizationStaff
+      .findFirst({
+        where: { organizationId, staffRole: StaffRole.OWNER },
+        include: { user: { select: { id: true, email: true, displayName: true, locale: true } } },
+      })
+      .then((staff) =>
+        staff
+          ? {
+              userId: staff.user.id,
+              email: staff.user.email,
+              displayName: staff.user.displayName,
+              locale: staff.user.locale,
+            }
+          : null,
+      );
+  }
+
   countDocuments(organizationId: string): Promise<number> {
     return this.prisma.verificationDocument.count({ where: { organizationId } });
   }
