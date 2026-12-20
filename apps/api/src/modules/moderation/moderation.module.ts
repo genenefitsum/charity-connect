@@ -1,17 +1,19 @@
 import { Module } from '@nestjs/common';
-import { ModerationController } from './moderation.controller';
+import { OrganizationsModule } from '../organizations/organizations.module';
+import { NeedsModule } from '../needs/needs.module';
+import { ImpactReportingModule } from '../impact-reporting/impact-reporting.module';
+import { ReportsController, AdminModerationController } from './moderation.controller';
 import { ModerationService } from './moderation.service';
 import { ModerationRepository } from './moderation.repository';
 
 /**
- * FM-19 Reporting, Complaints and Moderation (FR-188 to FR-195).
- * Specification: Chapter 3, Table 3.19. Arrives in phase P3.
- *
- * Skeleton: the three-file shape (controller delegates, service holds the rules, repository
- * owns the tables) is fixed now so the module looks the same when its requirements are built.
+ * FM-19 Reporting, Complaints and Moderation (FR-188 to FR-195). Specification: Chapter 3,
+ * Table 3.19. Imports the organizations, needs and impact modules so an upheld report can
+ * suspend an organization, withdraw a need or hide a post through their services (FR-193).
  */
 @Module({
-  controllers: [ModerationController],
+  imports: [OrganizationsModule, NeedsModule, ImpactReportingModule],
+  controllers: [ReportsController, AdminModerationController],
   providers: [ModerationService, ModerationRepository],
 })
 export class ModerationModule {}
