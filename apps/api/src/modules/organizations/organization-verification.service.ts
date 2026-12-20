@@ -75,7 +75,7 @@ export class OrganizationVerificationService {
     await this.record(adminId, 'organization.verified', org, updated, ip);
     await this.notifyOwner(
       organizationId,
-      NotificationKind.NEED_PUBLISHED,
+      NotificationKind.ORGANIZATION_DECISION,
       'Your organization is verified',
       'Your application has been approved. You may now publish needs and receive donations.',
     );
@@ -97,7 +97,7 @@ export class OrganizationVerificationService {
     await this.record(adminId, 'organization.rejected', org, updated, ip, reason);
     await this.notifyOwner(
       organizationId,
-      NotificationKind.NEED_PUBLISHED,
+      NotificationKind.ORGANIZATION_DECISION,
       'Your application was not approved',
       `Your application was rejected. Reason: ${reason}`,
     );
@@ -117,7 +117,7 @@ export class OrganizationVerificationService {
     await this.record(adminId, 'organization.returned_for_documents', org, org, ip, note);
     await this.notifyOwner(
       organizationId,
-      NotificationKind.NEED_PUBLISHED,
+      NotificationKind.ORGANIZATION_DECISION,
       'Further documents needed',
       `An administrator has asked for further documents: ${note}`,
     );
@@ -140,7 +140,7 @@ export class OrganizationVerificationService {
     await this.record(adminId, 'organization.suspended', org, updated, ip, reason);
     await this.notifyOwner(
       organizationId,
-      NotificationKind.NEED_PUBLISHED,
+      NotificationKind.ORGANIZATION_DECISION,
       'Your organization has been suspended',
       `Your organization has been suspended. Reason: ${reason}`,
     );
@@ -158,7 +158,7 @@ export class OrganizationVerificationService {
     await this.record(adminId, 'organization.reinstated', org, updated, ip);
     await this.notifyOwner(
       organizationId,
-      NotificationKind.NEED_PUBLISHED,
+      NotificationKind.ORGANIZATION_DECISION,
       'Your organization is reinstated',
       'Your organization has been reinstated and is visible again.',
     );
