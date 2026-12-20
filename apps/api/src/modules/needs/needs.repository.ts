@@ -78,4 +78,24 @@ export class NeedsRepository {
       where: { state: NeedState.OPEN, deadline: { not: null, lt: asOf } },
     });
   }
+
+  /**
+   * The accounts to tell when a need is published (FR-065): followers of the organization and
+   * followers of its cause category, at any alert level but NONE. Reads the follows table, which
+   * FM-05 owns; this cross-read is temporary until the following module exposes a query, and is
+   * a no-op until P4 populates follows.
+   */
+  async listFollowerUserIds(organizationId: string, categoryId: number): Promise<string[]> {
+    const rows = await this.prisma.follow.findMany({
+      where: {
+        alertLevel: { not: 'NONE' },
+        OR: [
+          { subjectType: 'ORGANIZATION', subjectId: organizationId },
+          { subjectType: 'CATEGORY', subjectId: String(categoryId) },
+        ],
+      },
+      select: { followerId: true },
+    });
+    return [...new Set(rows.map((r) => r.followerId))];
+  }
 }
