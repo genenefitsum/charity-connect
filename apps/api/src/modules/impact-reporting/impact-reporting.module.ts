@@ -15,5 +15,6 @@ import { ImpactReportingRepository } from './impact-reporting.repository';
   imports: [OrganizationsModule, NeedsModule],
   controllers: [ImpactReportingController],
   providers: [ImpactReportingService, ImpactReportingRepository],
+  exports: [ImpactReportingService],
 })
 export class ImpactReportingModule {}

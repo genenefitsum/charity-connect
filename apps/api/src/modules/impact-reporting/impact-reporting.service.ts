@@ -1,9 +1,15 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   NeedState,
   NotificationChannel,
   NotificationKind,
   Post,
+  PostState,
   PostType,
   Visibility,
 } from '@prisma/client';
@@ -107,6 +113,13 @@ export class ImpactReportingService {
       ipAddress: ip ?? null,
     });
     return post;
+  }
+
+  /** FR-193: hide a post as a moderation outcome; the reason is carried by the moderation audit. */
+  async hidePost(postId: string): Promise<Post> {
+    const post = await this.repo.findById(postId);
+    if (!post) throw new NotFoundException('Post not found.');
+    return this.repo.setState(postId, PostState.HIDDEN);
   }
 
   /** FR-149: the updates reported against a need. */
