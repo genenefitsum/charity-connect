@@ -190,8 +190,30 @@ export class OrganizationVerificationService {
     return updated;
   }
 
+  /**
+   * FR-029: move every verified organization whose validity has lapsed back to PENDING for
+   * re-review (ADR 0003: the lapse is handled by the same review path as the first application),
+   * auditing and notifying each. Invoked by the scheduled job; the actor is the job, so null.
+   */
+  async runRevalidationSweep(asOf = new Date()): Promise<number> {
+    const expired = await this.repo.listExpired(asOf);
+    for (const org of expired) {
+      const updated = await this.repo.updateVerification(org.id, {
+        verificationState: VerificationState.PENDING,
+      });
+      await this.record(null, 'organization.revalidation_due', org, updated);
+      await this.notifyOwner(
+        org.id,
+        NotificationKind.ORGANIZATION_DECISION,
+        'Revalidation due',
+        'Your verification has lapsed. Please submit current documents to be re-verified.',
+      );
+    }
+    return expired.length;
+  }
+
   private async record(
-    adminId: string,
+    adminId: string | null,
     action: string,
     before: Organization,
     after: Organization,
