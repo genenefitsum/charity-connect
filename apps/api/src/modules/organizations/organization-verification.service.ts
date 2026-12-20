@@ -30,6 +30,18 @@ export class OrganizationVerificationService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** FR-018: the verification queue — applications awaiting a decision, oldest first. */
+  listQueue() {
+    return this.repo.listByState(VerificationState.PENDING);
+  }
+
+  /** FR-019: open one dossier, with its declared particulars and its documents. */
+  async getDossier(organizationId: string) {
+    const org = await this.repo.findWithDocuments(organizationId);
+    if (!org) throw new NotFoundException('Organization not found.');
+    return org;
+  }
+
   /** Invariant I-1: only a VERIFIED organization may publish or receive a donation. */
   async assertVerified(organizationId: string): Promise<Organization> {
     const org = await this.repo.findById(organizationId);
