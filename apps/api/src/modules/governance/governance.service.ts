@@ -20,8 +20,16 @@ export class GovernanceService {
     return this.repo.dashboard();
   }
 
-  listAudit(limit = 50, before?: string): Promise<AuditLog[]> {
-    return this.repo.listAudit(Math.min(limit, 200), before ? BigInt(before) : undefined);
+  /** The audit log with its BigInt id rendered as a string, since JSON cannot carry a BigInt. */
+  async listAudit(
+    limit = 50,
+    before?: string,
+  ): Promise<Array<Omit<AuditLog, 'id'> & { id: string }>> {
+    const rows = await this.repo.listAudit(
+      Math.min(limit, 200),
+      before ? BigInt(before) : undefined,
+    );
+    return rows.map((row) => ({ ...row, id: row.id.toString() }));
   }
 
   listCategories(): Promise<Category[]> {
