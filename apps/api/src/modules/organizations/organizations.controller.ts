@@ -4,17 +4,21 @@ import {
   Get,
   Ip,
   Param,
+  Patch,
   Post,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { UserRole } from '@charity-connect/shared';
+import { Roles } from '../../common/auth/roles.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/jwt-payload';
 import { OrganizationsService, SafeDocument } from './organizations.service';
 import { ApplyOrganizationDto } from './dto/apply-organization.dto';
 import { UploadDocumentDto } from './dto/upload-document.dto';
+import { UpdateOrganizationProfileDto } from './dto/update-organization-profile.dto';
 
 /**
  * FM-02 organization-facing endpoints under /api/v1/organizations. Every route requires a
@@ -55,6 +59,31 @@ export class OrganizationsController {
   @Get('me')
   getMine(@CurrentUser() user: AuthenticatedUser) {
     return this.organizations.getMyOrganization(user.id);
+  }
+
+  @Patch('me')
+  @Roles(UserRole.ORG_STAFF)
+  updateProfile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateOrganizationProfileDto,
+    @Ip() ip: string,
+  ) {
+    return this.organizations.updateMyProfile(user.id, dto, ip);
+  }
+
+  @Post('me/logo')
+  @Roles(UserRole.ORG_STAFF)
+  @UseInterceptors(FileInterceptor('file'))
+  setLogo(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.organizations.setLogo(
+      user.id,
+      file
+        ? { buffer: file.buffer, mimeType: file.mimetype, originalName: file.originalname }
+        : undefined,
+    );
   }
 
   @Get(':organizationId/documents/:documentId')
