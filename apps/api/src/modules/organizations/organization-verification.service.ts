@@ -52,6 +52,19 @@ export class OrganizationVerificationService {
     return org;
   }
 
+  /**
+   * Resolve the verified organization a staff account acts for, applying the gate in one place
+   * (I-1). Used by the publishing services so a need, opportunity or post is created only for a
+   * caller's own verified organization.
+   */
+  async resolveStaffOrganization(userId: string): Promise<Organization> {
+    const staff = await this.repo.findStaffByUserId(userId);
+    if (!staff || staff.acceptedAt === null) {
+      throw new ForbiddenException('This account does not act for an organization.');
+    }
+    return this.assertVerified(staff.organizationId);
+  }
+
   private async require(organizationId: string): Promise<Organization> {
     const org = await this.repo.findById(organizationId);
     if (!org) throw new NotFoundException('Organization not found.');
