@@ -136,6 +136,45 @@ export class OrganizationsService {
     return { ...org, documents: org.documents.map((d) => this.safeDocument(d)) };
   }
 
+  /** FM-03 (FR-030, FR-036): amend the caller's own organization profile; record the change. */
+  async updateMyProfile(
+    userId: string,
+    dto: { tradeName?: string; about?: string },
+    ip?: string,
+  ): Promise<Organization> {
+    const staff = await this.repo.findStaffByUserId(userId);
+    if (!staff) throw new NotFoundException('This account does not belong to an organization.');
+    const before = await this.repo.findById(staff.organizationId);
+    const updated = await this.repo.updateProfileFields(staff.organizationId, {
+      ...(dto.tradeName !== undefined ? { tradeName: dto.tradeName } : {}),
+      ...(dto.about !== undefined ? { about: dto.about } : {}),
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'organization.profile_updated',
+      targetType: 'organization',
+      targetId: staff.organizationId,
+      beforeValue: { tradeName: before?.tradeName ?? null, about: before?.about ?? null },
+      afterValue: { tradeName: updated.tradeName, about: updated.about },
+      ipAddress: ip ?? null,
+    });
+    return updated;
+  }
+
+  /** FM-03 (FR-030): set the organization logo from an uploaded image. */
+  async setLogo(userId: string, file: IncomingFile | undefined): Promise<Organization> {
+    const staff = await this.repo.findStaffByUserId(userId);
+    if (!staff) throw new NotFoundException('This account does not belong to an organization.');
+    if (!file) throw new BadRequestException('An image file is required.');
+    const logoPath = await this.files.save(
+      file,
+      `org-logos/${staff.organizationId}`,
+      ['image/jpeg', 'image/png'],
+      5 * 1024 * 1024,
+    );
+    return this.repo.updateProfileFields(staff.organizationId, { logoPath });
+  }
+
   /**
    * Open a legal document for reading, applying the same two levels of authorisation as any other
    * read (§4.2.1.3): an administrator, or a member of the owning organization. The path is never
