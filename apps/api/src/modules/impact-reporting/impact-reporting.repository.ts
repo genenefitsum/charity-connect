@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Post, PostType, Prisma, Visibility } from '@prisma/client';
+import { Post, PostState, PostType, Prisma, Visibility } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /** The columned fields of a new post. */
@@ -24,6 +24,14 @@ export class ImpactReportingRepository {
 
   create(data: NewPost): Promise<Post> {
     return this.prisma.post.create({ data });
+  }
+
+  findById(id: string): Promise<Post | null> {
+    return this.prisma.post.findUnique({ where: { id } });
+  }
+
+  setState(id: string, state: PostState): Promise<Post> {
+    return this.prisma.post.update({ where: { id }, data: { state } });
   }
 
   listByNeed(needId: string): Promise<Post[]> {
