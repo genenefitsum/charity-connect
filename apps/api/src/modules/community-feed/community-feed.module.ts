@@ -1,16 +1,18 @@
 import { Module } from '@nestjs/common';
+import { FollowingModule } from '../following/following.module';
 import { CommunityFeedController } from './community-feed.controller';
 import { CommunityFeedService } from './community-feed.service';
 import { CommunityFeedRepository } from './community-feed.repository';
 
 /**
- * FM-16 Community Feed (FR-155 to FR-160).
- * Specification: Chapter 3, Table 3.16. Arrives in phase P4.
- *
- * Skeleton: the three-file shape (controller delegates, service holds the rules, repository
- * owns the tables) is fixed now so the module looks the same when its requirements are built.
+ * FM-17 Impact Reporting and Community Feed — community-feed half (revised Chapter 3, FR-156;
+ * Table 3.18). The impact-report half (FR-151 to FR-153, FR-157, FR-158) lives in the
+ * `impact-reporting` module; the revised chapter merges the two, but the folders are kept (ADR
+ * 0006). FollowingModule is imported so the followed-feed variant can read a donor's follows
+ * through FollowingService rather than the `follows` table it does not own.
  */
 @Module({
+  imports: [FollowingModule],
   controllers: [CommunityFeedController],
   providers: [CommunityFeedService, CommunityFeedRepository],
 })
