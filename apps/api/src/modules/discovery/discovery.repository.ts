@@ -4,16 +4,34 @@ import {
   Need,
   NeedItem,
   Organization,
+  OpportunityState,
   Post,
   PostState,
+  PostType,
   Prisma,
   VerificationState,
+  VolunteerOpportunity,
 } from '@prisma/client';
 import { DiscoveryQueryDto } from './dto/discovery-query.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /** A need as presented in discovery, with its organization and category. */
 export type DiscoveredNeed = Need & { organization: Organization; category: Category };
+
+/** A volunteer opportunity as presented in discovery, with its organization and category. */
+export type DiscoveredOpportunity = VolunteerOpportunity & {
+  organization: Organization;
+  category: Category;
+};
+
+/** An impact report as presented in the feed, with its organization. */
+export type DiscoveredPost = Post & { organization: Organization };
+
+/** The subjects a donor follows, as ids, used to compose the personalised feed (FR-040). */
+export interface FollowedSubjects {
+  organizationIds: string[];
+  categoryIds: number[];
+}
 
 /**
  * FM-04 data access. Discovery is a read-only aggregator: it reads needs, organizations, posts
@@ -110,6 +128,62 @@ export class DiscoveryRepository {
         },
         posts: { where: { state: PostState.PUBLISHED }, orderBy: { publishedAt: 'desc' } },
       },
+    });
+  }
+
+  // --- Personalised feed reads (FR-040) ------------------------------------------------------
+  //
+  // The feed is drawn from the organizations and causes a donor follows: an item qualifies if it
+  // belongs to a followed organization or carries a followed cause category. Every item is of a
+  // verified organization (I-1). These are read-only presentation queries, like the rest of the
+  // aggregator; the followed-subject ids are supplied by the following service, not read here.
+
+  /** New open needs of followed organizations or followed causes (FR-040). */
+  feedNeeds(subjects: FollowedSubjects, take: number): Promise<DiscoveredNeed[]> {
+    return this.prisma.need.findMany({
+      where: {
+        state: 'OPEN',
+        organization: { verificationState: VerificationState.VERIFIED },
+        OR: [
+          { organizationId: { in: subjects.organizationIds } },
+          { categoryId: { in: subjects.categoryIds } },
+        ],
+      },
+      include: { organization: true, category: true },
+      orderBy: { publishedAt: 'desc' },
+      take,
+    });
+  }
+
+  /** New open volunteer opportunities of followed organizations or followed causes (FR-040). */
+  feedOpportunities(subjects: FollowedSubjects, take: number): Promise<DiscoveredOpportunity[]> {
+    return this.prisma.volunteerOpportunity.findMany({
+      where: {
+        state: OpportunityState.OPEN,
+        organization: { verificationState: VerificationState.VERIFIED },
+        OR: [
+          { organizationId: { in: subjects.organizationIds } },
+          { categoryId: { in: subjects.categoryIds } },
+        ],
+      },
+      include: { organization: true, category: true },
+      orderBy: { startsOn: 'desc' },
+      take,
+    });
+  }
+
+  /** New impact reports published by followed organizations (FR-040). Posts carry no category. */
+  feedImpactReports(subjects: FollowedSubjects, take: number): Promise<DiscoveredPost[]> {
+    return this.prisma.post.findMany({
+      where: {
+        state: PostState.PUBLISHED,
+        postType: PostType.IMPACT_REPORT,
+        organizationId: { in: subjects.organizationIds },
+        organization: { verificationState: VerificationState.VERIFIED },
+      },
+      include: { organization: true },
+      orderBy: { publishedAt: 'desc' },
+      take,
     });
   }
 }
