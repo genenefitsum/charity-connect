@@ -56,6 +56,18 @@ the earlier plan had 22 modules and 223 requirements.
    concern.
 5. **No standalone language module.** Revised Chapter 3 has no FM for language/calendar/
    accessibility; those are §3.7 interface requirements. The `locale` folder stays and serves them.
+6. **Donor-authored posts (FM-17, FR-154–155).** The `posts` table binds every post to an
+   organization and has no donor author column, so a registered donor cannot yet publish or amend
+   a community post. The community-feed read (FR-156) is built; donor authorship awaits a
+   `posts.author_user_id` (nullable, mutually exclusive with `organization_id`) addition.
+7. **Sharing subjects and share counts (FM-18, FR-161–163, FR-172).** `ShareSubjectType` enumerates
+   only POST, DONATION, CERTIFICATE and CIRCLE, but FR-161/162 also share a **published need**, an
+   **organization profile** and a **volunteer opportunity**; and FR-172 wants a per-need **share
+   count** and count of donations arising from a shared link, for which there is no column. An
+   impact report (a POST) and a certificate, circle and donation can be shared within the current
+   schema; need/organization/opportunity sharing and the share tallies await an enum extension and
+   counters. FM-18 also needs an image generator (an SVG template avoids native dependencies) and
+   a read-only public preview page (a third client). Scoped but not built blind.
 
 ## 3. Current phase: P4 donor side, to the revised chapter
 
