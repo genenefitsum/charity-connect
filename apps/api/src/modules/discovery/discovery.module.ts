@@ -1,16 +1,19 @@
 import { Module } from '@nestjs/common';
+import { FollowingModule } from '../following/following.module';
 import { DiscoveryController } from './discovery.controller';
 import { DiscoveryService } from './discovery.service';
 import { DiscoveryRepository } from './discovery.repository';
 
 /**
- * FM-04 Discovery and Search (FR-037 to FR-043).
- * Specification: Chapter 3, Table 3.4. Arrives in phase P4.
+ * FM-04 Discovery and Search (revised Chapter 3, FR-034 to FR-040; Table 3.5).
  *
- * Skeleton: the three-file shape (controller delegates, service holds the rules, repository
- * owns the tables) is fixed now so the module looks the same when its requirements are built.
+ * A read-only aggregator over verified organizations, open needs, opportunities and published
+ * posts; it owns no table. FollowingModule is imported so the personalised feed (FR-040) can read
+ * the subjects a donor follows through FollowingService, rather than the `follows` table it does
+ * not own. The audit log (for anonymous zero-result searches) comes from its global module.
  */
 @Module({
+  imports: [FollowingModule],
   controllers: [DiscoveryController],
   providers: [DiscoveryService, DiscoveryRepository],
 })

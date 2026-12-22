@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { join } from 'node:path';
 import { envValidationOptions, envValidationSchema } from './config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
@@ -30,6 +31,7 @@ import { ModerationModule } from './modules/moderation/moderation.module';
 import { GovernanceModule } from './modules/governance/governance.module';
 import { LocaleModule } from './modules/locale/locale.module';
 import { SettlementModule } from './modules/settlement/settlement.module';
+import { JobsModule } from './jobs/jobs.module';
 
 /**
  * Application root. Imports the cross-cutting infrastructure (configuration, database,
@@ -46,6 +48,7 @@ import { SettlementModule } from './modules/settlement/settlement.module';
       validationSchema: envValidationSchema,
       validationOptions: envValidationOptions,
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuditModule,
     CommonModule,
@@ -76,6 +79,7 @@ import { SettlementModule } from './modules/settlement/settlement.module';
     GovernanceModule,
     LocaleModule,
     SettlementModule,
+    JobsModule,
   ],
 })
 export class AppModule {}

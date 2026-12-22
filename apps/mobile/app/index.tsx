@@ -1,12 +1,10 @@
 import { Redirect } from 'expo-router';
-import { useSession } from '../src/auth/session';
 
 /**
- * Entry gate. Sends a signed-in donor to their profile and everyone else to sign-in. Guest
- * browsing (FR-001) attaches to the discovery feed in a later phase; for now the app opens on
- * the account flow.
+ * Entry gate. The app opens on discovery for everyone, signed in or not: a guest browses verified
+ * organizations and open needs without an account (FR-001), and sign-in is demanded only at an
+ * action that requires one. The account screens remain reachable from within discovery.
  */
 export default function Index() {
-  const { user } = useSession();
-  return <Redirect href={user ? '/profile' : '/sign-in'} />;
+  return <Redirect href="/discover" />;
 }

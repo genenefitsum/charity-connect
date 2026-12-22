@@ -39,9 +39,11 @@ export default function HomePage() {
       <p className="text-sm">
         Signed in as <span className="font-medium">{name}</span>.
       </p>
-      <p className="text-sm text-slate-500">
-        The verification queue and governance tools arrive in the next phase.
-      </p>
+      <nav className="text-sm">
+        <a href="/organizations/" className="font-medium text-slate-900 underline">
+          Verification queue →
+        </a>
+      </nav>
       <button
         type="button"
         onClick={onSignOut}
